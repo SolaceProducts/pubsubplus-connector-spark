@@ -1,0 +1,158 @@
+# Dependabot configuration - first config for this repository.
+#
+# Added by DATAGO-154631 (Dependabot audit, 2026-11-28). Before this file existed
+# the repository had NO Dependabot version updates at all: no bot PR or bot commit
+# had ever been made, and GitHub Actions SHA pins were only ever moved by hand.
+# Because this is a first config, the comments below describe intent, not history.
+#
+# Things this file CANNOT do, so nobody goes looking for them here:
+#   - Turn Dependabot SECURITY updates on. That is a repository setting
+#     (Settings -> Code security -> Dependabot security updates), and it was OFF
+#     when this file was written, while two lz4-java alerts sat open.
+#   - Give Dependabot PRs the secrets CI needs. Workflows triggered by Dependabot
+#     only see *Dependabot* secrets, not Actions secrets. build-integrationtest.yaml
+#     needs VAULT_ADDR and ci-pr.yaml needs FOSSA_API_KEY; without Dependabot copies
+#     of those, bot PRs fail CI.
+version: 2
+
+updates:
+  # ---------------------------------------------------------------------------
+  # Maven
+  #
+  # Single-module build: pom.xml at the root is the only manifest. There is no
+  # <modules> list. (.flattened-pom.xml is a generated file from
+  # flatten-maven-plugin and is not a manifest - do not add an entry for it.)
+  #
+  # No 'registries' block on purpose: every declared coordinate resolves from
+  # Maven Central. maven/settings.xml also lists the SolaceDev GitHub Packages
+  # registry for CI, but nothing in pom.xml was found to need it. If a
+  # dependency that only exists in GitHub Packages is ever added, add a
+  # maven-repository registry here with Dependabot secrets for its credentials.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "07:00"
+      timezone: "America/Toronto"
+    # Version-update PRs only. Security updates have their own separate cap.
+    open-pull-requests-limit: 10
+    #
+    # There is deliberately NO 'allow' block. Please do not add one.
+    #
+    # 'allow' REPLACES the default of watching every dependency in the manifest,
+    # so every coordinate it does not name falls out of version updates -
+    # including ones added later. Sibling repositories from the same template
+    # carried allow-lists that silently hid most of their dependencies. Volume is
+    # controlled below by 'groups', 'cooldown' and the semver-major 'ignore',
+    # none of which go stale when a dependency is added.
+    #
+    ignore:
+      # Major bumps are deliberate, ticket-tracked migrations, not bot work -
+      # e.g. Spark 3 -> 4, Jackson 2 -> 3, protobuf 3 -> 4, guava 32 -> 33,
+      # asciidoctor-maven-plugin 2 -> 3. Ungated they also poison grouped PRs:
+      # one major can block a routine patch bump in the same group.
+      #
+      # 'update-types' is used ALONE and deliberately: on its own it affects
+      # version updates only, so a security fix available only as a major
+      # release still opens a PR. Adding a 'versions' key to this same rule
+      # would suppress security updates too. Do not add one.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    cooldown:
+      # Soak third-party releases 3 days. Solace-published artifacts
+      # (com.solacesystems:sol-jcsmp, com.solace:solace-semp-*,
+      # com.solace.connector.core.resource:*) are excluded and adopted on sight.
+      #
+      # Two things to know before editing:
+      # 1. Cooldown only soaks when a *-days value is set. An 'exclude' on its
+      #    own does nothing at all.
+      # 2. Cooldown applies to VERSION updates only, never security updates.
+      default-days: 3
+      exclude:
+        - "com.solace*"
+    groups:
+      # Each group is one upstream release train shipping under several
+      # coordinates. Ungrouped, one release opens one PR per coordinate and they
+      # must land together or the build straddles versions. (When this file was
+      # written spark-core_2.12 was already at 3.5.8 while spark-streaming_2.12
+      # and spark-sql_2.12 were still at 3.5.2 - exactly that drift.)
+      #
+      # version-updates and security-updates cannot share a group, so every
+      # pattern set is declared twice. Without the security half, one advisory
+      # against a family opens one PR per coordinate.
+      #
+      # Patterns without a colon span the group id and any sub-group ids.
+      spark:
+        applies-to: version-updates
+        patterns:
+          - "org.apache.spark*"
+      spark-security:
+        applies-to: security-updates
+        patterns:
+          - "org.apache.spark*"
+      avro:
+        applies-to: version-updates
+        patterns:
+          - "org.apache.avro*"
+      avro-security:
+        applies-to: security-updates
+        patterns:
+          - "org.apache.avro*"
+      logback:
+        applies-to: version-updates
+        patterns:
+          - "ch.qos.logback*"
+      logback-security:
+        applies-to: security-updates
+        patterns:
+          - "ch.qos.logback*"
+      solace-semp:
+        applies-to: version-updates
+        patterns:
+          - "com.solace:solace-semp-*"
+      solace-semp-security:
+        applies-to: security-updates
+        patterns:
+          - "com.solace:solace-semp-*"
+
+      # Keep genuinely independent libraries OUT of groups - batching unrelated
+      # coordinates makes a CI failure harder to bisect.
+
+  # ---------------------------------------------------------------------------
+  # GitHub Actions
+  #
+  # Needed precisely because every action here is pinned to a commit SHA
+  # (DATAGO-154169, #66). A SHA pin is frozen until something rewrites it.
+  # Dependabot understands the 'uses: owner/repo@<sha> # vX.Y.Z' idiom and
+  # rewrites both the SHA and the comment, so the pin stays immutable AND
+  # current.
+  #
+  # 'directory: "/"' covers .github/workflows. This repo has no composite
+  # actions under .github/actions/; if some are added, switch to
+  # 'directories' with "/" and "/.github/actions/*".
+  #
+  # No semver-major 'ignore' here on purpose: action majors are routine, and
+  # the SHA pin is what provides the safety.
+  #
+  # Out of scope and not fixable here: the reusable workflows from
+  # SolaceDev/solace-public-workflows are referenced '@main' (a deliberate
+  # choice in DATAGO-154169, #68). Dependabot cannot update a branch ref.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "America/Toronto"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      github-actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
