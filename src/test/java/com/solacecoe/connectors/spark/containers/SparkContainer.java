@@ -71,7 +71,7 @@ public class SparkContainer extends GenericContainer<SparkContainer> {
         }
         withNetwork(network);
         withNetworkAliases("spark-master");
-        Wait.forLogMessage(".*Successfully started service.*", 1).withStartupTimeout(Duration.ofSeconds(60));
+        waitingFor(Wait.forLogMessage(".*Successfully started service.*", 1).withStartupTimeout(Duration.ofSeconds(60)));
     }
 }
 
