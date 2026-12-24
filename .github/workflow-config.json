@@ -16,7 +16,7 @@
     }
   },
   "build": {
-    "squad": "connectors-coe",
+    "squad": "connectors-core",
     "service_name": "pubsubplus-connector-spark",
     "java_environment": "zulu",
     "jre_version": "17",
